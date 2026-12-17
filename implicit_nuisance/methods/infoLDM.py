@@ -13,6 +13,7 @@ from implicit_nuisance.losses.ssl.infoLDM_gauss import (
     infoLDM_loss_func_kde,
     infoLDM_loss_func_knn,
     infoLDM_loss_func_logdet,
+    infoLDM_loss_func_stein,
     infoLDM_loss_func_stopgrad,
 )
 from implicit_nuisance.methods.base import BaseMethod
@@ -28,7 +29,7 @@ _RNN_BACKBONES = {
 
 _CONDITIONAL_DISTRIBUTIONS = ("gaussian", "dirichlet")
 _LOSS_TYPES = {
-    "gaussian": ("stopgrad", "knn", "logdet", "kde"),
+    "gaussian": ("stopgrad", "knn", "logdet", "kde", "stein"),
     "dirichlet": ("stopgrad", "knn", "kde"),
 }
 _ENCODER_BACKBONES = ["mlp", "resnet18"]
@@ -342,6 +343,12 @@ class InfoLDM(BaseMethod):
                     zs_pred,
                     zs_pred_variances,
                     entropy_multiplier=self.kde_entropy_multiplier,
+                )
+            elif self.loss_type == "stein":
+                ssl_loss = infoLDM_loss_func_stein(
+                    zs_inf,
+                    zs_pred,
+                    zs_pred_variances,
                 )
         elif self.loss_type == "stopgrad":
             ssl_loss = infoLDM_dirichlet_loss_func_stopgrad(

@@ -331,6 +331,8 @@ def _extract_from_checkpoint(
     )
     gaussian_metrics = {
         "metadata": {
+            "method": cfg.method,
+            "loss_type": cfg.method_kwargs.loss_type,
             "signal_indices": list(configured_signal_indices),
             "state_dim": state_dimension,
             "equal_signal_code_dimensions": (

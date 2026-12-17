@@ -6,6 +6,7 @@ from implicit_nuisance.losses.ssl.entropy import (
     kde_entropy,
     kozachenko_leonenko_single_entropy,
     logdet_entropy,
+    stein_entropy_loss,
 )
 from implicit_nuisance.utils.metrics import gauss_cross_entropy
 
@@ -82,6 +83,35 @@ def infoLDM_loss_func_logdet(
     return -alignment_sum.mean() - entropy * (n_steps - 1)
 
 
+def infoLDM_loss_func_stein(
+    zs_inf: torch.Tensor,
+    zs_pred: torch.Tensor,
+    zs_pred_variances: torch.Tensor,
+) -> torch.Tensor:
+    """Gaussian alignment plus a Stein negative-entropy gradient surrogate.
+
+    As in kNN and LogDet, average over all time steps and weight by the number of transitions.
+    Add the surrogate because its gradient estimates the gradient of negative entropy.
+    """
+    _, n_steps, _ = zs_inf.shape
+    if n_steps < 2:
+        raise ValueError("The Stein objective requires at least two time steps.")
+    zs_pred_covariances = torch.diag_embed(zs_pred_variances)
+
+    alignment_sum = 0.0
+    for time in range(1, n_steps):
+        alignment_sum += gauss_cross_entropy(
+            zs_pred[:, time - 1], zs_inf[:, time],
+            zs_pred_covariances[:, time - 1],
+        )
+
+    negative_entropies = [
+        stein_entropy_loss(zs_inf[:, time]) for time in range(n_steps)
+    ]
+    negative_entropy = torch.stack(negative_entropies).mean()
+    return alignment_sum.mean() + negative_entropy * (n_steps - 1)
+
+
 def infoLDM_loss_func_kde(
     zs_inf: torch.Tensor,
     zs_pred: torch.Tensor,
@@ -119,5 +149,6 @@ __all__ = [
     "infoLDM_loss_func_kde",
     "infoLDM_loss_func_knn",
     "infoLDM_loss_func_logdet",
+    "infoLDM_loss_func_stein",
     "infoLDM_loss_func_stopgrad",
 ]

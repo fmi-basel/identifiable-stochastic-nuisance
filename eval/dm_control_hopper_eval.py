@@ -188,7 +188,7 @@ def _collect(
     transition_rows: dict[str, list[np.ndarray]] = defaultdict(list)
     learned_decoders = {
         "position": "signal",
-        "velocity": "velocity_hidden",
+        "velocity": "velocity_hidden" if "velocity_hidden" in model.decoder.decoders else "velocity",
         "nuisance": "nuisance",
     }
     with torch.inference_mode():
@@ -479,6 +479,8 @@ def evaluate_checkpoint(
     metrics["metadata"].update(
         {
             "checkpoint": str(checkpoint.resolve()),
+            "method": cfg.method,
+            "loss_type": cfg.method_kwargs.loss_type if cfg.method == "infoLDMAction" else None,
             "data_root": str(data_root),
             "split": "train_probe_fit_test_probe_score",
             "linear_probe_representation": representation_key,

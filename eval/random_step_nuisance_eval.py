@@ -388,6 +388,8 @@ def main() -> None:
     metrics["metadata"]["nuisance_dim_greater_than_signal_dim"] = bool(
         nuisance_dimension > signal_dimension
     )
+    metrics["metadata"]["method"] = cfg.method
+    metrics["metadata"]["loss_type"] = cfg.method_kwargs.loss_type
     metrics["gaussian_conditional"]["metadata"] = {
         "split": "test",
         "successor_steps_only": True,

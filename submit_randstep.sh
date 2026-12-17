@@ -13,9 +13,8 @@
 #SBATCH --array=0-19                        # 4 dimensions × 5 seeds
 
 # run the job
-# LOSSES=("knn" "kde" "logdet" "knn" "kde" "logdet" "knn" "kde" "logdet" "knn" "kde" "logdet" "knn" "kde" "logdet")
-# NS=(5 5 5 10 10 10 15 15 15 20 20 20)
-LOSSES=("kde" "kde" "kde" "kde")
+# Use sbatch submit_randstep.sh stein for the Stein sweep.
+LOSS=${1:-kde}
 NS=(5 10 15 20)
 SEEDS=(1 2 3 4 5)
 
@@ -23,15 +22,21 @@ SEEDS=(1 2 3 4 5)
 N_CONFIGS=${#NS[@]}
 CONFIG_INDEX=$((SLURM_ARRAY_TASK_ID % N_CONFIGS))
 SEED_INDEX=$((SLURM_ARRAY_TASK_ID / N_CONFIGS))
-LOSS=${LOSSES[$CONFIG_INDEX]}
 N=${NS[$CONFIG_INDEX]}
 SEED=${SEEDS[$SEED_INDEX]}
+
+# Match the training set size and LSTM width of the original Stein runs.
+STEIN_OVERRIDES=()
+if [[ "$LOSS" == stein ]]; then
+    STEIN_OVERRIDES=(++data.settings.num_train_sequences=500000 ++method_kwargs.rnn_hidden_dim=$((2*N)))
+fi
 
 .venv/bin/python main_pretrain.py \
     --config-path scripts/pretrain/randstep/ \
     --config-name randstep_${LOSS}.yaml \
     ++name="randstep_${LOSS}_${N}" \
     ++method_kwargs.state_dim=${N} \
+    "${STEIN_OVERRIDES[@]}" \
     ++decoder_kwargs.signal.input_dim=${N} \
     ++decoder_kwargs.signal.output_dim=${N} \
     ++decoder_kwargs.nuisance.input_dim=${N} \

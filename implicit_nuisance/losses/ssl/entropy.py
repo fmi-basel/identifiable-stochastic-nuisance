@@ -62,6 +62,53 @@ def logdet_entropy(
     return 0.5 * logdet + 0.5 * dimension * (1 + np.log(2 * np.pi))
 
 
+def stein_entropy_loss(
+    x: torch.Tensor,
+    bandwidth: float | None = None,
+    ridge: float = 0.01,
+    min_bandwidth: float = 0.001,
+) -> torch.Tensor:
+    """Negative-entropy gradient surrogate for unnormalized samples (N, D).
+
+    Estimate the score of the unnormalized samples with a Gaussian RBF kernel.
+    Return the batch mean of the dot products between each sample and its detached score.
+    Only the gradient estimates the contribution of negative entropy to training.
+
+    By default the bandwidth is the median Euclidean distance between distinct sample indices.
+    The bandwidth floor handles collapsed samples and the ridge regularizes the kernel solve.
+    See Li & Turner (2018), https://arxiv.org/abs/1705.07107.
+    """
+    if ridge <= 0 or min_bandwidth <= 0 or (bandwidth is not None and bandwidth <= 0):
+        raise ValueError("Stein entropy ridge and bandwidths must be positive.")
+    if x.shape[0] <= 1:
+        return x.sum() * 0.0
+
+    # Kernel estimation and the solve must not run in autocast/half precision.
+    with torch.autocast(device_type=x.device.type, enabled=False):
+        if x.dtype in (torch.float16, torch.bfloat16):
+            x = x.float()
+        with torch.no_grad():
+            # Center only the kernel computation to reduce cancellation in
+            # its gradient sum. Pairwise distances and latent scale are unchanged.
+            points = x - x.mean(dim=0, keepdim=True)
+            distances_squared = torch.cdist(
+                points, points, compute_mode="donot_use_mm_for_euclid_dist",
+            ).square()
+            if bandwidth is None:
+                off_diagonal = ~torch.eye(x.shape[0], device=x.device, dtype=torch.bool)
+                width = distances_squared[off_diagonal].median().sqrt().clamp_min(min_bandwidth)
+            else:
+                width = x.new_tensor(bandwidth).clamp_min(min_bandwidth)
+            kernel = torch.exp(-distances_squared / (2 * width.square()))
+            # Sum_j grad_{x_j} K_ij = sum_j K_ij * (x_i - x_j) / width^2.
+            kernel_gradient = (
+                points * kernel.sum(dim=1, keepdim=True) - kernel @ points
+            ) / width.square()
+            kernel.diagonal().add_(ridge)
+            score = -torch.linalg.solve(kernel, kernel_gradient)
+        return (score * x).sum(dim=-1).mean()
+
+
 def kde_entropy(
     x: torch.Tensor | np.ndarray,
     bandwidth: float = 1.0,
@@ -133,4 +180,5 @@ __all__ = [
     "knn",
     "kozachenko_leonenko_single_entropy",
     "logdet_entropy",
+    "stein_entropy_loss",
 ]

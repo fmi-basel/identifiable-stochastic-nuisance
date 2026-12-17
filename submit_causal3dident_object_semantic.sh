@@ -12,16 +12,19 @@
 #SBATCH --error=cluster_outputs/c3d-object-semantic-%A_%a.err
 #SBATCH --array=0-11
 
+# Use sbatch --array=0-4 submit_causal3dident_object_semantic.sh stein for all five seeds.
 LOSSES=(knn kde logdet)
-STATE_DIMS=(10 10 10)
+if [[ $# -gt 0 ]]; then
+    LOSSES=("$1")
+fi
+STATE_DIM=10
 SEEDS=(1 2 3 4 5)
 
-N_CONFIGS=${#STATE_DIMS[@]}
+N_CONFIGS=${#LOSSES[@]}
 CONFIG_INDEX=$((SLURM_ARRAY_TASK_ID % N_CONFIGS))
 SEED_INDEX=$((SLURM_ARRAY_TASK_ID / N_CONFIGS))
 LOSS=${LOSSES[$CONFIG_INDEX]}
-STATE_DIM=${STATE_DIMS[$CONFIG_INDEX]}
-SEED=${SEEDS[$SEED_INDEX]}
+SEED=${SEEDS[$SEED_INDEX]:?Use --array=0-4 for a single loss}
 
 .venv/bin/python main_pretrain.py \
     --config-path scripts/pretrain/causal3dident/ \

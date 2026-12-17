@@ -14,8 +14,13 @@
 
 set -euo pipefail
 
+# Use sbatch --array=0-1 submit_dm_control_hopper.sh stein for both decoder settings.
 LOSSES=(knn kde logdet knn kde logdet)
 DETACHS=(true true true false false false)
+if [[ $# -gt 0 ]]; then
+    LOSSES=("$1" "$1")
+    DETACHS=(true false)
+fi
 
 LOSS=${LOSSES[SLURM_ARRAY_TASK_ID]}
 DETACH=${DETACHS[SLURM_ARRAY_TASK_ID]}

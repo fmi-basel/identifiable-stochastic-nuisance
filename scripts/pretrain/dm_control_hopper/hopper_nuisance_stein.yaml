@@ -1,0 +1,8 @@
+defaults:
+  - hopper_nuisance
+  - _self_
+
+name: dm_control_hopper_nuisance_stein
+
+method_kwargs:
+  loss_type: stein

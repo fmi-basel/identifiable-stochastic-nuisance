@@ -1,0 +1,8 @@
+defaults:
+  - randstep
+  - _self_
+
+name: randstep_nuisance_stein
+
+method_kwargs:
+  loss_type: stein
